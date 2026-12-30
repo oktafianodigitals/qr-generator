@@ -55,6 +55,7 @@ Membuat kode:
 Encode, decode, dan baca:
 
     python qr_cli.py --encode base64 -d "Halo"
+    python qr_cli.py --encode hex --group 4bytes -d "Fiano-0310"
     python qr_cli.py --decode hex -d "48616c6f"
     python qr_cli.py --decode biner -d "01001000 01101001"
     python qr_cli.py --decode base64 -d "SGFsbw==" -t "Pesan"   # decode lalu buat QR
@@ -69,9 +70,19 @@ Encode, decode, dan baca:
 | `-i`, `--icon` | Gambar icon di tengah QR |
 | `-o`, `--output` | Nama PNG. Bawaan `qrcode.png` / `barcode.png`, file lama ditimpa |
 | `--encode` | Encode isi `-d`: `hex`, `base64`, `biner` |
+| `--group` | `none` (bawaan), `4bits`, `5bits`, `6bits`, `byte`, `2bytes`, `3bytes`, `4bytes` |
 | `--decode` | Decode isi `-d`: `hex`, `base64`, `biner` |
 | `--read` | File gambar berisi QR/barcode |
 | `-h`, `--help` | Bantuan |
+
+## Group By
+Memisahkan hasil encode dengan spasi. Di Tkinter, pilih **Group by** sebelum klik **Encode**. Untuk mengganti kelompok, tekan `Ctrl+Z` dulu agar teks asli kembali.
+
+| Format | Pilihan yang berlaku (selain None) |
+|---|---|
+| Biner | Semua |
+| Hex (1 karakter = 4 bit) | 4 Bits, Byte, 2/3/4 Bytes |
+| Base64 (1 karakter = 6 bit) | 6 Bits, 3 Bytes |
 
 ## Catatan
 **Hasil scan QR**

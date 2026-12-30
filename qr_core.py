@@ -129,14 +129,28 @@ def decode_text(data, fmt):
     return text
 
 
-def encode_text(text, fmt):
-    """Ubah teks menjadi hex / base64 / biner."""
+# nama pilihan -> jumlah bit per kelompok
+GROUPS = {"None": 0, "4 Bits": 4, "5 Bits": 5, "6 Bits": 6, "Byte": 8,
+          "2 Bytes": 16, "3 Bytes": 24, "4 Bytes": 32}
+
+
+def encode_text(text, fmt, group="None"):
+    """Ubah teks menjadi hex / base64 / biner, dikelompokkan sesuai group."""
     raw = text.encode("utf-8")
     if fmt == "hex":
-        return raw.hex()
-    if fmt == "base64":
-        return base64.b64encode(raw).decode()
-    return " ".join(f"{byte:08b}" for byte in raw)
+        result, per_char = raw.hex(), 4
+    elif fmt == "base64":
+        result, per_char = base64.b64encode(raw).decode(), 6
+    else:
+        result, per_char = "".join(f"{byte:08b}" for byte in raw), 1
+    bits = GROUPS[group]
+    if not bits:
+        return result
+    if bits % per_char:
+        valid = ", ".join(name for name, b in GROUPS.items() if b % per_char == 0)
+        raise ValueError(f"Group '{group}' tidak cocok untuk {fmt}. Pilihan: {valid}.")
+    size = bits // per_char
+    return " ".join(result[i:i + size] for i in range(0, len(result), size))
 
 
 def read_code(path):

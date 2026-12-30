@@ -5,7 +5,7 @@ from tkinter import filedialog, messagebox
 
 from PIL import ImageTk
 
-from qr_core import decode_text, encode_text, read_code, make_barcode, make_image, make_payload, media_url, start_server
+from qr_core import GROUPS, decode_text, encode_text, read_code, make_barcode, make_image, make_payload, media_url, start_server
 
 
 class App:
@@ -28,6 +28,11 @@ class App:
         for label, fmt in (("Decode Hex", "hex"), ("Decode Base64", "base64"), ("Decode Biner", "biner")):
             tk.Button(row, text=label, command=lambda f=fmt: self.decode(f)).pack(side="left", padx=2)
 
+        row = tk.Frame(frame)
+        row.pack(pady=(4, 0))
+        tk.Label(row, text="Group by (untuk encode)").pack(side="left")
+        self.group = tk.StringVar(value="None")
+        tk.OptionMenu(row, self.group, *GROUPS).pack(side="left")
         row = tk.Frame(frame)
         row.pack(pady=(4, 0))
         for label, fmt in (("Encode Hex", "hex"), ("Encode Base64", "base64"), ("Encode Biner", "biner")):
@@ -93,8 +98,12 @@ class App:
 
     def encode(self, fmt):
         text = self.desc.get("1.0", "end-1c")
-        if text:
-            self.set_desc(encode_text(text, fmt))
+        if not text:
+            return
+        try:
+            self.set_desc(encode_text(text, fmt, self.group.get()))
+        except ValueError as e:
+            messagebox.showerror("Group by", str(e))
 
     def read(self):
         path = filedialog.askopenfilename(filetypes=[

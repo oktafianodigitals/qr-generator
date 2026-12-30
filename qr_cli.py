@@ -12,7 +12,17 @@ import time
 
 import qrcode
 
-from qr_core import decode_text, encode_text, read_code, make_barcode, make_image, make_payload, media_url, start_server
+from qr_core import GROUPS, decode_text, encode_text, read_code, make_barcode, make_image, make_payload, media_url, start_server
+
+
+GROUP_KEYS = {name.replace(" ", "").lower(): name for name in GROUPS}
+
+
+def show_encode(text, fmt, group):
+    try:
+        print(encode_text(text, fmt, GROUP_KEYS[group]))
+    except ValueError as e:
+        sys.exit(str(e))
 
 
 def show_read(path):
@@ -34,6 +44,8 @@ def main():
     parser.add_argument("--decode", choices=["hex", "base64", "biner"],
                         help="decode isi -d (tambahkan -t untuk sekaligus membuat kode)")
     parser.add_argument("--encode", choices=["hex", "base64", "biner"], help="encode isi -d")
+    parser.add_argument("--group", choices=list(GROUP_KEYS), default="none",
+                        help="pengelompokan hasil --encode")
     parser.add_argument("--read", metavar="GAMBAR", help="baca QR/barcode dari gambar")
     parser.add_argument("-o", "--output", help="nama file PNG")
     args = parser.parse_args()
@@ -44,7 +56,7 @@ def main():
     if args.encode:
         if args.desc is None:
             sys.exit("--encode membutuhkan -d.")
-        print(encode_text(args.desc, args.encode))
+        show_encode(args.desc, args.encode, args.group)
         return
 
     if args.decode:
@@ -66,7 +78,13 @@ def main():
             fmt = {"1": "hex", "2": "base64", "3": "biner"}.get(fmt)
             if not fmt:
                 sys.exit("Pilihan tidak dikenal.")
-            print(encode_text(input("Teks: "), fmt))
+            for number, name in enumerate(GROUPS, 1):
+                print(f"  {number}. {name}")
+            pick = input("Group by [1]: ").strip() or "1"
+            keys = list(GROUP_KEYS)
+            if pick not in [str(n) for n in range(1, len(keys) + 1)]:
+                sys.exit("Pilihan tidak dikenal.")
+            show_encode(input("Teks: "), fmt, keys[int(pick) - 1])
             return
         if choice == "6":
             show_read(input("Path gambar: ").strip().strip("\"'"))
