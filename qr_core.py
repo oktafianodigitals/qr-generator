@@ -158,8 +158,12 @@ def read_code(path):
     with Image.open(path) as image:
         # bagian transparan dianggap putih agar tetap bisa dibaca
         rgba = image.convert("RGBA")
-        white = Image.new("RGBA", rgba.size, "white")
-        results = zxingcpp.read_barcodes(Image.alpha_composite(white, rgba).convert("RGB"))
+        # coba latar putih dulu, lalu hitam (untuk kode putih transparan)
+        for color in ("white", "black"):
+            base = Image.new("RGBA", rgba.size, color)
+            results = zxingcpp.read_barcodes(Image.alpha_composite(base, rgba).convert("RGB"))
+            if results:
+                break
     if not results:
         raise ValueError("Tidak ada QR/barcode yang terbaca pada gambar.")
     # buang karakter kontrol agar aman ditampilkan di terminal
@@ -184,8 +188,9 @@ def set_background(image, background):
     gray = image.convert("L")
     if background == "black":  # warna dibalik: kode putih, latar hitam
         return ImageOps.invert(gray).convert("RGBA")
-    if background == "transparent":  # kode hitam, latar tembus pandang
-        result = Image.new("RGBA", gray.size, (0, 0, 0, 0))
+    if background in ("transparent", "transparent-white"):  # latar tembus pandang
+        ink = 255 if background == "transparent-white" else 0  # warna kode
+        result = Image.new("RGBA", gray.size, (ink, ink, ink, 0))
         result.putalpha(ImageOps.invert(gray))
         return result
     return image.convert("RGBA")

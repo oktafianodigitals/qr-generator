@@ -31,7 +31,7 @@ Linux (untuk versi Tkinter): `sudo apt install python3-tk`
 2. Isi **Deskripsi**, atau pilih file media (khusus QR, deskripsi diabaikan).
 3. Opsional: **Pilih icon tengah** (khusus QR).
 4. Pilih **QR Code**, **Code 128**, atau **EAN-13**.
-5. Pilih **Background**: Putih, Hitam, atau Transparan.
+5. Pilih **Background**: Putih, Hitam, Transparan-hitam, atau Transparan-putih.
 6. Klik **Buat Kode**, lalu **Simpan PNG**.
 
 **Tombol lain**
@@ -72,7 +72,8 @@ Encode, decode, dan baca:
 | `-i`, `--icon` | Gambar icon di tengah QR |
 | `--bg-w` | Background putih (bawaan) |
 | `--bg-b` | Background hitam |
-| `--bg-t` | Background transparan |
+| `--bg-t`, `--bg-t-b` | Latar transparan, kode hitam |
+| `--bg-t-w` | Latar transparan, kode putih |
 | `-o`, `--output` | Nama PNG. Bawaan `qrcode.png` / `barcode.png`, file lama ditimpa |
 | `--encode` | Encode isi `-d`: `hex`, `base64`, `biner` |
 | `--group` | `none` (bawaan), `4bits`, `5bits`, `6bits`, `byte`, `2bytes`, `3bytes`, `4bytes` |
@@ -93,13 +94,14 @@ Memisahkan hasil encode dengan spasi. Di Tkinter, pilih **Group by** sebelum kli
     python qr_cli.py -d "google.com" --bg-t -o qr.png
     python qr_cli.py -d "google.com" --bg-b
 
-| Pilihan (`--bg-w`, `--bg-b`, `--bg-t`) | Hasil |
+| Pilihan (`--bg-w`, `--bg-b`, `--bg-t-b`, `--bg-t-w`) | Hasil |
 |---|---|
 | `--bg-w` | Kode hitam, latar putih (paling mudah di-scan) |
 | `--bg-b` | Kode putih, latar hitam. Sebagian pemindai tidak membaca warna terbalik |
-| `--bg-t` | Kode hitam, latar tembus pandang. Tempel hanya di permukaan terang dan polos |
+| `--bg-t-b` (atau `--bg-t`) | Kode hitam, latar tembus pandang. Untuk permukaan terang dan polos |
+| `--bg-t-w` | Kode putih, latar tembus pandang. Untuk permukaan gelap dan polos. Sebagian pemindai tidak membaca warna terbalik |
 
-Barcode dengan latar hitam tidak terbaca saat saya uji, jadi pakai putih jika akan di-scan. Warna icon tidak diubah. Untuk latar hitam atau transparan, tes scan pada hasil akhirnya.
+Barcode berwarna putih bisa tidak terbaca, jadi pakai putih jika akan di-scan. Warna icon tidak diubah. Untuk latar hitam atau transparan, tes scan pada hasil akhirnya.
 
 ## Catatan
 **Hasil scan QR**

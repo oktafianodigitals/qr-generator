@@ -61,10 +61,11 @@ class App:
         self.background = tk.StringVar(value="white")
         colors = tk.Frame(frame)
         colors.pack()
-        tk.Label(colors, text="Background:").pack(side="left")
-        for label, value in (("Putih", "white"), ("Hitam", "black"), ("Transparan", "transparent")):
+        tk.Label(colors, text="Background:").pack(anchor="w")
+        for label, value in (("Putih", "white"), ("Hitam", "black"), ("Transparan-hitam", "transparent"),
+                             ("Transparan-putih", "transparent-white")):
             tk.Radiobutton(colors, text=label, value=value,
-                           variable=self.background).pack(side="left")
+                           variable=self.background).pack(anchor="w")
 
         tk.Button(frame, text="Buat Kode", command=self.generate).pack(fill="x", pady=8)
         self.preview = tk.Label(frame)
@@ -156,8 +157,8 @@ class App:
                 self.image = make_image(title, payload, self.icon, self.background.get())
         except Exception as e:  # mis. teks terlalu panjang untuk QR
             return messagebox.showerror("Gagal", f"Kode tidak bisa dibuat.\n{e}")
-        if barcode_type != "qr" and self.background.get() == "black":
-            messagebox.showwarning("Barcode", "Barcode dengan latar hitam sering tidak terbaca pemindai. Pakai putih jika akan di-scan.")
+        if barcode_type != "qr" and self.background.get() in ("black", "transparent-white"):
+            messagebox.showwarning("Barcode", "Barcode berwarna putih sering tidak terbaca pemindai. Pakai putih jika akan di-scan.")
         thumb = self.image.copy()
         thumb.thumbnail((300, 320))
         self.photo = ImageTk.PhotoImage(thumb)

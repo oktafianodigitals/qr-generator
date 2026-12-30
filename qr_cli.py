@@ -50,7 +50,9 @@ def main():
     colors = parser.add_mutually_exclusive_group()
     for flag, value, text in (("--bg-w", "white", "background putih (bawaan)"),
                               ("--bg-b", "black", "background hitam"),
-                              ("--bg-t", "transparent", "background transparan")):
+                              ("--bg-t", "transparent", "sama dengan --bg-t-b"),
+                              ("--bg-t-b", "transparent", "latar transparan, kode hitam"),
+                              ("--bg-t-w", "transparent-white", "latar transparan, kode putih")):
         colors.add_argument(flag, dest="bg", action="store_const", const=value, help=text)
     parser.add_argument("-o", "--output", help="nama file PNG")
     args = parser.parse_args()
@@ -133,11 +135,11 @@ def main():
 
     background = args.bg or "white"
     if interactive and not args.bg:
-        pick = input("Background: 1=Putih, 2=Hitam, 3=Transparan [1]: ").strip()
-        background = {"2": "black", "3": "transparent"}.get(pick, "white")
+        pick = input("Background: 1=Putih, 2=Hitam, 3=Transparan-hitam, 4=Transparan-putih [1]: ").strip()
+        background = {"2": "black", "3": "transparent", "4": "transparent-white"}.get(pick, "white")
 
-    if kind_code != "qr" and background == "black":
-        print("Peringatan: Barcode dengan latar hitam sering tidak terbaca pemindai. Pakai putih jika akan di-scan.")
+    if kind_code != "qr" and background in ("black", "transparent-white"):
+        print("Peringatan: Barcode berwarna putih sering tidak terbaca pemindai. Pakai putih jika akan di-scan.")
 
     if kind_code != "qr":
         if path:
