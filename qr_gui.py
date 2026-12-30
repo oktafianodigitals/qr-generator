@@ -17,7 +17,7 @@ class App:
         frame = tk.Frame(root, padx=16, pady=16)
         frame.pack()
 
-        tk.Label(frame, text="Judul").pack(anchor="w")
+        tk.Label(frame, text="Judul (opsional)").pack(anchor="w")
         self.title = tk.Entry(frame, width=50)
         self.title.pack(fill="x")
         tk.Label(frame, text="Deskripsi (teks / link / nomor)").pack(anchor="w", pady=(8, 0))
@@ -57,6 +57,14 @@ class App:
         types.pack(pady=(8, 0))
         for label, value in (("QR Code", "qr"), ("Code 128", "code128"), ("EAN-13", "ean13")):
             tk.Radiobutton(types, text=label, value=value, variable=self.type).pack(side="left")
+
+        self.background = tk.StringVar(value="white")
+        colors = tk.Frame(frame)
+        colors.pack()
+        tk.Label(colors, text="Background:").pack(side="left")
+        for label, value in (("Putih", "white"), ("Hitam", "black"), ("Transparan", "transparent")):
+            tk.Radiobutton(colors, text=label, value=value,
+                           variable=self.background).pack(side="left")
 
         tk.Button(frame, text="Buat Kode", command=self.generate).pack(fill="x", pady=8)
         self.preview = tk.Label(frame)
@@ -129,14 +137,14 @@ class App:
     def generate(self):
         title = self.title.get().strip()
         desc = self.desc.get("1.0", "end").strip()
-        if not title or not (desc or self.file):
-            return messagebox.showwarning("Belum lengkap", "Isi judul, lalu deskripsi atau pilih file.")
+        if not (desc or self.file):
+            return messagebox.showwarning("Belum lengkap", "Isi deskripsi atau pilih file.")
         barcode_type = self.type.get()
         if barcode_type != "qr" and (self.file or not desc):
             return messagebox.showwarning("Barcode", "Barcode hanya untuk teks/angka. Hapus file atau pilih QR Code.")
         try:
             if barcode_type != "qr":
-                self.image = make_barcode(title, desc, barcode_type)
+                self.image = make_barcode(title, desc, barcode_type, self.background.get())
                 payload, kind = desc, barcode_type
             elif self.file:  # file diprioritaskan daripada teks deskripsi
                 self.server = self.server or start_server()
@@ -145,9 +153,11 @@ class App:
             else:
                 payload, kind = make_payload(title, desc)
             if barcode_type == "qr":
-                self.image = make_image(title, payload, self.icon)
+                self.image = make_image(title, payload, self.icon, self.background.get())
         except Exception as e:  # mis. teks terlalu panjang untuk QR
             return messagebox.showerror("Gagal", f"Kode tidak bisa dibuat.\n{e}")
+        if barcode_type != "qr" and self.background.get() == "black":
+            messagebox.showwarning("Barcode", "Barcode dengan latar hitam sering tidak terbaca pemindai. Pakai putih jika akan di-scan.")
         thumb = self.image.copy()
         thumb.thumbnail((300, 320))
         self.photo = ImageTk.PhotoImage(thumb)

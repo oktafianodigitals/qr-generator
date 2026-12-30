@@ -35,18 +35,23 @@ def show_read(path):
 
 def main():
     parser = argparse.ArgumentParser(description="QR Code Generator")
-    parser.add_argument("-t", "--title", help="judul")
+    parser.add_argument("-t", "--title", help="judul (opsional)")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("-d", "--desc", help="teks, link, atau nomor")
     group.add_argument("-f", "--file", help="file gambar, video, atau audio")
     parser.add_argument("-b", "--type", choices=["qr", "code128", "ean13"], help="jenis kode")
     parser.add_argument("-i", "--icon", help="gambar icon di tengah QR")
     parser.add_argument("--decode", choices=["hex", "base64", "biner"],
-                        help="decode isi -d (tambahkan -t untuk sekaligus membuat kode)")
+                        help="decode isi -d (tambahkan -t, -b, atau -o untuk sekaligus membuat kode)")
     parser.add_argument("--encode", choices=["hex", "base64", "biner"], help="encode isi -d")
     parser.add_argument("--group", choices=list(GROUP_KEYS), default="none",
                         help="pengelompokan hasil --encode")
     parser.add_argument("--read", metavar="GAMBAR", help="baca QR/barcode dari gambar")
+    colors = parser.add_mutually_exclusive_group()
+    for flag, value, text in (("--bg-w", "white", "background putih (bawaan)"),
+                              ("--bg-b", "black", "background hitam"),
+                              ("--bg-t", "transparent", "background transparan")):
+        colors.add_argument(flag, dest="bg", action="store_const", const=value, help=text)
     parser.add_argument("-o", "--output", help="nama file PNG")
     args = parser.parse_args()
 
@@ -67,11 +72,12 @@ def main():
         except ValueError as e:
             sys.exit(str(e))
         print(f"Hasil decode:\n{args.desc}")
-        if args.title is None:
+        if args.title is None and args.output is None and args.type is None:
             return
 
     kind_code = args.type or "qr"
-    if args.title is None and args.type is None:
+    interactive = all(v is None for v in (args.title, args.type, args.desc, args.file))
+    if interactive:
         choice = input("Jenis: 1=QR, 2=Code 128, 3=EAN-13, 4=Decode, 5=Encode, 6=Baca gambar [1]: ").strip()
         if choice == "5":
             fmt = input("Format: 1=Hex, 2=Base64, 3=Biner: ").strip()
@@ -102,31 +108,42 @@ def main():
         kind_code = {"2": "code128", "3": "ean13"}.get(choice, "qr")
     output = args.output or ("qrcode.png" if kind_code == "qr" else "barcode.png")
 
-    title = (args.title or input("Judul: ")).strip()
+    title = args.title or ""
+    if interactive:
+        title = input("Judul (opsional, Enter untuk lewati): ")
+    title = title.strip()
     desc, path = (args.desc or "").strip(), args.file
     if not desc and not path:
         desc = input("Deskripsi (teks/link/nomor, atau path file media): ").strip()
         unquoted = desc.strip("\"'")  # path hasil drag & drop sering berkutip
         if os.path.isfile(unquoted):
             desc, path = "", unquoted
-    if not title or not (desc or path):
-        sys.exit("Judul dan deskripsi/file wajib diisi.")
+    if not (desc or path):
+        sys.exit("Deskripsi atau file wajib diisi.")
     if path and not os.path.isfile(path):
         sys.exit(f"File tidak ditemukan: {path}")
 
     icon = args.icon
-    if icon is None and args.title is None and args.type is None and kind_code == "qr":
+    if icon is None and interactive and kind_code == "qr":
         icon = input("Path icon tengah (Enter jika tanpa icon): ").strip().strip("\"'") or None
     if icon and kind_code != "qr":
         sys.exit("Icon hanya untuk QR Code.")
     if icon and not os.path.isfile(icon):
         sys.exit(f"Icon tidak ditemukan: {icon}")
 
+    background = args.bg or "white"
+    if interactive and not args.bg:
+        pick = input("Background: 1=Putih, 2=Hitam, 3=Transparan [1]: ").strip()
+        background = {"2": "black", "3": "transparent"}.get(pick, "white")
+
+    if kind_code != "qr" and background == "black":
+        print("Peringatan: Barcode dengan latar hitam sering tidak terbaca pemindai. Pakai putih jika akan di-scan.")
+
     if kind_code != "qr":
         if path:
             sys.exit("Barcode tidak mendukung file media, gunakan QR.")
         try:
-            make_barcode(title, desc, kind_code).save(output)
+            make_barcode(title, desc, kind_code, background).save(output)
         except ValueError as e:
             sys.exit(str(e))
         print(f"Jenis    : {kind_code}\nIsi      : {desc}\nTersimpan: {os.path.abspath(output)}")
@@ -140,7 +157,7 @@ def main():
         payload, kind = make_payload(title, desc)
 
     try:
-        make_image(title, payload, icon).save(output)
+        make_image(title, payload, icon, background).save(output)
         qr = qrcode.QRCode(border=2)
         qr.add_data(payload)
         qr.print_ascii(invert=True)  # untuk terminal berlatar gelap

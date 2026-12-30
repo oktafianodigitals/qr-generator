@@ -46,7 +46,7 @@ class MediaHandler(BaseHTTPRequestHandler):
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
             "<style>body{font-family:sans-serif;text-align:center;padding:16px}"
             "img,video,audio{max-width:100%}</style>"
-            f"<h2>{html.escape(title)}</h2>{tag}"
+            f"{'<h2>' + html.escape(title) + '</h2>' if title else ''}{tag}"
         ).encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -156,7 +156,10 @@ def encode_text(text, fmt, group="None"):
 def read_code(path):
     """Baca semua QR / barcode pada file gambar."""
     with Image.open(path) as image:
-        results = zxingcpp.read_barcodes(image.convert("RGB"))
+        # bagian transparan dianggap putih agar tetap bisa dibaca
+        rgba = image.convert("RGBA")
+        white = Image.new("RGBA", rgba.size, "white")
+        results = zxingcpp.read_barcodes(Image.alpha_composite(white, rgba).convert("RGB"))
     if not results:
         raise ValueError("Tidak ada QR/barcode yang terbaca pada gambar.")
     # buang karakter kontrol agar aman ditampilkan di terminal
@@ -173,34 +176,48 @@ def make_payload(title, desc):
     digits = re.sub(r"[\s\-().]", "", desc)
     if re.match(r"^(\+\d{8,15}|0\d{8,14})$", digits):
         return "tel:" + digits, "Nomor telepon"
-    return f"{title}\n{desc}", "Teks / angka"
+    return (f"{title}\n{desc}" if title else desc), "Teks / angka"
 
 
-def add_icon(code, path):
-    """Tempel icon di tengah, di atas kotak putih (22% lebar QR)."""
-    box = int(code.width * 0.22)
+def set_background(image, background):
+    """Gambar awal hitam di atas putih -> white / black / transparent."""
+    gray = image.convert("L")
+    if background == "black":  # warna dibalik: kode putih, latar hitam
+        return ImageOps.invert(gray).convert("RGBA")
+    if background == "transparent":  # kode hitam, latar tembus pandang
+        result = Image.new("RGBA", gray.size, (0, 0, 0, 0))
+        result.putalpha(ImageOps.invert(gray))
+        return result
+    return image.convert("RGBA")
+
+
+def add_icon(image, path, width, top, background):
+    """Tempel icon di tengah QR, di atas kotak sewarna background."""
+    box = int(width * 0.22)
     inner = int(box * 0.85)
     with Image.open(path) as source:
         icon = ImageOps.contain(source.convert("RGBA"), (inner, inner))
-    start = (code.width - box) // 2
-    code.paste("white", (start, start, start + box, start + box))
-    position = ((code.width - icon.width) // 2, (code.height - icon.height) // 2)
-    code.paste(icon, position, icon)  # transparansi PNG dipertahankan
+    start = (width - box) // 2
+    fill = {"white": (255, 255, 255, 255), "black": (0, 0, 0, 255)}.get(background, (0, 0, 0, 0))
+    image.paste(fill, (start, top + start, start + box, top + start + box))
+    position = ((width - icon.width) // 2, top + (width - icon.height) // 2)
+    image.alpha_composite(icon, position)
 
 
-def make_image(title, payload, icon=None):
+def make_image(title, payload, icon=None, background="white"):
     qr = qrcode.QRCode(version=4 if icon else None, error_correction=(qrcode.constants.ERROR_CORRECT_H if icon
                                          else qrcode.constants.ERROR_CORRECT_M),
                        box_size=10, border=4)
     qr.add_data(payload)
     qr.make(fit=True)
     code = qr.make_image(fill_color="black", back_color="white").get_image().convert("RGB")
+    result = set_background(add_title(code, title), background)
     if icon:
-        add_icon(code, icon)
-    return add_title(code, title)
+        add_icon(result, icon, code.width, result.height - code.height, background)
+    return result
 
 
-def make_barcode(title, data, kind="code128"):
+def make_barcode(title, data, kind="code128", background="white"):
     """Barcode 1D. code128: teks pendek/angka/link; ean13: kode produk."""
     if kind == "ean13":
         if not re.fullmatch(r"[0-9]{12,13}", data):
@@ -212,10 +229,13 @@ def make_barcode(title, data, kind="code128"):
     if len(data) == 13 and kind == "ean13" and code.get_fullcode() != data:
         raise ValueError(f"Digit cek salah. Seharusnya: {code.get_fullcode()}")
     image = code.render({"module_width": 0.3, "module_height": 18, "quiet_zone": 6.5})
-    return add_title(image.convert("RGB"), title)
+    return set_background(add_title(image.convert("RGB"), title), background)
 
 
 def add_title(code, title):
+    if not title:
+        return code  # tanpa judul: gambar kode saja
+
     font = ImageFont.load_default()
     for name in ("arial.ttf", "DejaVuSans.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf"):
         try:
