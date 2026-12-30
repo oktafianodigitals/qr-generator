@@ -14,6 +14,7 @@ Aplikasi untuk membuat dan membaca QR code serta barcode, dengan versi **Tkinter
     ├── qr_cli.py          # versi terminal
     ├── qr_core.py         # logika bersama (wajib satu folder)
     ├── requirements.txt
+    ├── fonts/             # VT323-Regular.ttf, OFL.txt
     └── README.md
 
 ## Instalasi
@@ -102,6 +103,18 @@ Memisahkan hasil encode dengan spasi. Di Tkinter, pilih **Group by** sebelum kli
 | `--bg-t-w` | Kode putih, latar tembus pandang. Untuk permukaan gelap dan polos. Sebagian pemindai tidak membaca warna terbalik |
 
 Barcode berwarna putih bisa tidak terbaca, jadi pakai putih jika akan di-scan. Warna icon tidak diubah. Untuk latar hitam atau transparan, tes scan pada hasil akhirnya.
+
+## Font bitmap
+Judul dan teks di bawah barcode memakai font piksel **VT323** (lisensi OFL, lihat `fonts/OFL.txt`).
+
+Untuk memakai font bitmap lain (format TTF), salin ke `fonts/custom.ttf`. Berlaku untuk GUI dan CLI. Hapus file itu untuk kembali ke VT323. Tampilan tombol GUI dan teks terminal tidak berubah.
+
+### Memakai Thin Pixel-7
+1. Unduh dari https://www.dafont.com/thin-pixel-7.font (oleh Style-7).
+2. Ekstrak, lalu salin `thin_pixel-7.ttf` ke folder `fonts/`.
+3. Jalankan program seperti biasa (`fonts/custom.ttf`, jika ada, lebih diutamakan).
+
+Di DaFont lisensinya *Free for personal use*, sehingga tidak disertakan di sini. Untuk pemakaian komersial, minta izin atau lisensi dari pembuatnya.
 
 ## Catatan
 **Hasil scan QR**

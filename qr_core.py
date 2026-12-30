@@ -183,6 +183,16 @@ def make_payload(title, desc):
     return (f"{title}\n{desc}" if title else desc), "Teks / angka"
 
 
+def font_file():
+    """Urutan: fonts/custom.ttf, fonts/thin_pixel-7.ttf, lalu VT323."""
+    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+    for name in ("custom.ttf", "thin_pixel-7.ttf"):
+        path = os.path.join(folder, name)
+        if os.path.isfile(path):
+            return path
+    return os.path.join(folder, "VT323-Regular.ttf")
+
+
 def set_background(image, background):
     """Gambar awal hitam di atas putih -> white / black / transparent."""
     gray = image.convert("L")
@@ -233,7 +243,8 @@ def make_barcode(title, data, kind="code128", background="white"):
     code = barcode.get(kind, data, writer=ImageWriter())
     if len(data) == 13 and kind == "ean13" and code.get_fullcode() != data:
         raise ValueError(f"Digit cek salah. Seharusnya: {code.get_fullcode()}")
-    image = code.render({"module_width": 0.3, "module_height": 18, "quiet_zone": 6.5})
+    image = code.render({"module_width": 0.3, "module_height": 18, "quiet_zone": 6.5,
+                         "font_path": font_file(), "font_size": 14, "text_distance": 6})
     return set_background(add_title(image.convert("RGB"), title), background)
 
 
@@ -241,16 +252,11 @@ def add_title(code, title):
     if not title:
         return code  # tanpa judul: gambar kode saja
 
-    font = ImageFont.load_default()
-    for name in ("arial.ttf", "DejaVuSans.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf"):
-        try:
-            font = ImageFont.truetype(name, 28)
-            break
-        except OSError:
-            continue
+    font = ImageFont.truetype(font_file(), 40)
 
     # Bungkus judul panjang menjadi beberapa baris
     draw = ImageDraw.Draw(code)
+    draw.fontmode = "1"  # tanpa anti-alias agar piksel tajam
     lines, line = [], ""
     for char in title:
         if line and draw.textlength(line + char, font=font) > code.width - 40:
@@ -268,6 +274,7 @@ def add_title(code, title):
     result = Image.new("RGB", (code.width, code.height + top), "white")
     result.paste(code, (0, top))
     draw = ImageDraw.Draw(result)
+    draw.fontmode = "1"
     for i, text in enumerate(lines):
         x = (result.width - draw.textlength(text, font=font)) / 2
         draw.text((x, 20 + 36 * i), text, font=font, fill="black")
