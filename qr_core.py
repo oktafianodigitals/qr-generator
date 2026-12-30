@@ -9,7 +9,9 @@ import socket
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import barcode
 import qrcode
+from barcode.writer import ImageWriter
 from PIL import Image, ImageDraw, ImageFont
 
 MEDIA = {}  # token -> (judul, path file). Hanya file yang dipilih yang bisa diakses.
@@ -116,7 +118,25 @@ def make_image(title, payload):
     qr.add_data(payload)
     qr.make(fit=True)
     code = qr.make_image(fill_color="black", back_color="white").get_image().convert("RGB")
+    return add_title(code, title)
 
+
+def make_barcode(title, data, kind="code128"):
+    """Barcode 1D. code128: teks pendek/angka/link; ean13: kode produk."""
+    if kind == "ean13":
+        if not re.fullmatch(r"[0-9]{12,13}", data):
+            raise ValueError("EAN-13 harus 12 atau 13 digit angka.")
+    elif not (data.isascii() and data.isprintable() and len(data) <= 48):
+        raise ValueError("Code 128 maksimal 48 karakter, satu baris, tanpa emoji/aksen. "
+                         "Gunakan QR untuk isi yang lebih panjang.")
+    code = barcode.get(kind, data, writer=ImageWriter())
+    if len(data) == 13 and kind == "ean13" and code.get_fullcode() != data:
+        raise ValueError(f"Digit cek salah. Seharusnya: {code.get_fullcode()}")
+    image = code.render({"module_width": 0.3, "module_height": 18, "quiet_zone": 6.5})
+    return add_title(image.convert("RGB"), title)
+
+
+def add_title(code, title):
     font = ImageFont.load_default()
     for name in ("arial.ttf", "DejaVuSans.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf"):
         try:
