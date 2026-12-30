@@ -12,7 +12,15 @@ import time
 
 import qrcode
 
-from qr_core import make_barcode, make_image, make_payload, media_url, start_server
+from qr_core import decode_text, encode_text, read_code, make_barcode, make_image, make_payload, media_url, start_server
+
+
+def show_read(path):
+    try:
+        for kind, text in read_code(path):
+            print(f"[{kind}] {text}")
+    except Exception as e:
+        sys.exit(f"Gagal membaca: {e}")
 
 
 def main():
@@ -22,12 +30,57 @@ def main():
     group.add_argument("-d", "--desc", help="teks, link, atau nomor")
     group.add_argument("-f", "--file", help="file gambar, video, atau audio")
     parser.add_argument("-b", "--type", choices=["qr", "code128", "ean13"], help="jenis kode")
+    parser.add_argument("-i", "--icon", help="gambar icon di tengah QR")
+    parser.add_argument("--decode", choices=["hex", "base64", "biner"],
+                        help="decode isi -d (tambahkan -t untuk sekaligus membuat kode)")
+    parser.add_argument("--encode", choices=["hex", "base64", "biner"], help="encode isi -d")
+    parser.add_argument("--read", metavar="GAMBAR", help="baca QR/barcode dari gambar")
     parser.add_argument("-o", "--output", help="nama file PNG")
     args = parser.parse_args()
 
+    if args.read:
+        show_read(args.read)
+        return
+    if args.encode:
+        if args.desc is None:
+            sys.exit("--encode membutuhkan -d.")
+        print(encode_text(args.desc, args.encode))
+        return
+
+    if args.decode:
+        if args.desc is None:
+            sys.exit("--decode membutuhkan -d.")
+        try:
+            args.desc = decode_text(args.desc, args.decode)
+        except ValueError as e:
+            sys.exit(str(e))
+        print(f"Hasil decode:\n{args.desc}")
+        if args.title is None:
+            return
+
     kind_code = args.type or "qr"
     if args.title is None and args.type is None:
-        choice = input("Jenis: 1=QR, 2=Code 128, 3=EAN-13 [1]: ").strip()
+        choice = input("Jenis: 1=QR, 2=Code 128, 3=EAN-13, 4=Decode, 5=Encode, 6=Baca gambar [1]: ").strip()
+        if choice == "5":
+            fmt = input("Format: 1=Hex, 2=Base64, 3=Biner: ").strip()
+            fmt = {"1": "hex", "2": "base64", "3": "biner"}.get(fmt)
+            if not fmt:
+                sys.exit("Pilihan tidak dikenal.")
+            print(encode_text(input("Teks: "), fmt))
+            return
+        if choice == "6":
+            show_read(input("Path gambar: ").strip().strip("\"'"))
+            return
+        if choice == "4":
+            fmt = input("Format: 1=Hex, 2=Base64, 3=Biner: ").strip()
+            fmt = {"1": "hex", "2": "base64", "3": "biner"}.get(fmt)
+            if not fmt:
+                sys.exit("Pilihan tidak dikenal.")
+            try:
+                print("Hasil decode:\n" + decode_text(input("Data: "), fmt))
+            except ValueError as e:
+                sys.exit(str(e))
+            return
         kind_code = {"2": "code128", "3": "ean13"}.get(choice, "qr")
     output = args.output or ("qrcode.png" if kind_code == "qr" else "barcode.png")
 
@@ -42,6 +95,14 @@ def main():
         sys.exit("Judul dan deskripsi/file wajib diisi.")
     if path and not os.path.isfile(path):
         sys.exit(f"File tidak ditemukan: {path}")
+
+    icon = args.icon
+    if icon is None and args.title is None and args.type is None and kind_code == "qr":
+        icon = input("Path icon tengah (Enter jika tanpa icon): ").strip().strip("\"'") or None
+    if icon and kind_code != "qr":
+        sys.exit("Icon hanya untuk QR Code.")
+    if icon and not os.path.isfile(icon):
+        sys.exit(f"Icon tidak ditemukan: {icon}")
 
     if kind_code != "qr":
         if path:
@@ -61,14 +122,14 @@ def main():
         payload, kind = make_payload(title, desc)
 
     try:
-        make_image(title, payload).save(output)
+        make_image(title, payload, icon).save(output)
         qr = qrcode.QRCode(border=2)
         qr.add_data(payload)
         qr.print_ascii(invert=True)  # untuk terminal berlatar gelap
     except UnicodeEncodeError:
         print("(Terminal tidak bisa menampilkan QR, buka file PNG-nya.)")
     except Exception as e:
-        sys.exit(f"Gagal membuat QR (teks terlalu panjang?): {e}")
+        sys.exit(f"Gagal membuat QR (teks terlalu panjang atau icon tidak valid?): {e}")
 
     print(f"Jenis    : {kind}\nIsi      : {payload[:120]}\nTersimpan: {os.path.abspath(output)}")
 

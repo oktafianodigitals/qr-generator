@@ -1,4 +1,5 @@
 """Logika bersama untuk qr_gui.py dan qr_cli.py."""
+import base64
 import html
 import mimetypes
 import os
@@ -11,8 +12,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import barcode
 import qrcode
+import zxingcpp
 from barcode.writer import ImageWriter
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 MEDIA = {}  # token -> (judul, path file). Hanya file yang dipilih yang bisa diakses.
 
@@ -100,6 +102,54 @@ def local_ip():
             return "127.0.0.1"
 
 
+def decode_text(data, fmt):
+    """Ubah hex / base64 / biner menjadi teks UTF-8."""
+    if fmt == "hex":
+        clean = re.sub(r"0x|\\x|[\s:,-]", "", data, flags=re.I)
+        if not re.fullmatch(r"(?:[0-9a-fA-F]{2})+", clean):
+            raise ValueError("Hex tidak valid (harus 0-9/A-F, jumlah genap).")
+        raw = bytes.fromhex(clean)
+    elif fmt == "base64":
+        clean = re.sub(r"\s", "", re.sub(r"^data:[^,]*;base64,", "", data.strip()))
+        clean = clean.replace("-", "+").replace("_", "/").rstrip("=")
+        if not re.fullmatch(r"[A-Za-z0-9+/]+", clean) or len(clean) % 4 == 1:
+            raise ValueError("Base64 tidak valid.")
+        raw = base64.b64decode(clean + "=" * (-len(clean) % 4))
+    else:  # biner
+        clean = re.sub(r"[\s,]", "", data)
+        if not re.fullmatch(r"(?:[01]{8})+", clean):
+            raise ValueError("Biner tidak valid (hanya 0/1, kelipatan 8 bit).")
+        raw = int(clean, 2).to_bytes(len(clean) // 8, "big")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        text = None
+    if text is None or any(not ch.isprintable() and ch not in "\r\n\t" for ch in text):
+        raise ValueError("Hasil decode bukan teks (kemungkinan data file/biner).")
+    return text
+
+
+def encode_text(text, fmt):
+    """Ubah teks menjadi hex / base64 / biner."""
+    raw = text.encode("utf-8")
+    if fmt == "hex":
+        return raw.hex()
+    if fmt == "base64":
+        return base64.b64encode(raw).decode()
+    return " ".join(f"{byte:08b}" for byte in raw)
+
+
+def read_code(path):
+    """Baca semua QR / barcode pada file gambar."""
+    with Image.open(path) as image:
+        results = zxingcpp.read_barcodes(image.convert("RGB"))
+    if not results:
+        raise ValueError("Tidak ada QR/barcode yang terbaca pada gambar.")
+    # buang karakter kontrol agar aman ditampilkan di terminal
+    return [(str(r.format), "".join(ch for ch in r.text if ch.isprintable() or ch in "\n\t"))
+            for r in results]
+
+
 def make_payload(title, desc):
     """Tentukan isi QR berdasarkan jenis deskripsi."""
     if re.match(r"^(https?://|mailto:|tel:)\S+$", desc, re.I):
@@ -112,12 +162,27 @@ def make_payload(title, desc):
     return f"{title}\n{desc}", "Teks / angka"
 
 
-def make_image(title, payload):
-    qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M,
+def add_icon(code, path):
+    """Tempel icon di tengah, di atas kotak putih (22% lebar QR)."""
+    box = int(code.width * 0.22)
+    inner = int(box * 0.85)
+    with Image.open(path) as source:
+        icon = ImageOps.contain(source.convert("RGBA"), (inner, inner))
+    start = (code.width - box) // 2
+    code.paste("white", (start, start, start + box, start + box))
+    position = ((code.width - icon.width) // 2, (code.height - icon.height) // 2)
+    code.paste(icon, position, icon)  # transparansi PNG dipertahankan
+
+
+def make_image(title, payload, icon=None):
+    qr = qrcode.QRCode(version=4 if icon else None, error_correction=(qrcode.constants.ERROR_CORRECT_H if icon
+                                         else qrcode.constants.ERROR_CORRECT_M),
                        box_size=10, border=4)
     qr.add_data(payload)
     qr.make(fit=True)
     code = qr.make_image(fill_color="black", back_color="white").get_image().convert("RGB")
+    if icon:
+        add_icon(code, icon)
     return add_title(code, title)
 
 
